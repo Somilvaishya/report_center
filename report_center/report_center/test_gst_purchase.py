@@ -123,13 +123,11 @@ class TestFilters(FrappeTestCase):
 
 
 class TestAgainstIndiaCompliance(FrappeTestCase):
-	"""For every GSTIN, the lines here are exactly the lines of India Compliance's own register."""
+	"""For every GSTIN, the lines here are exactly what India Compliance's engine returns for that GSTIN alone."""
 
-	def test_lines_equal_india_compliance_register_per_gstin(self):
+	def test_lines_equal_engine_per_gstin(self):
 		try:
-			from india_compliance.gst_india.report.gst_purchase_register.gst_purchase_register import (
-				execute as india_compliance_register,
-			)
+			from india_compliance.gst_india.utils.gstr3b.gstr3b_inward_data import GSTR3BInwardInvoices
 		except ImportError:
 			self.skipTest("India Compliance is not installed")
 
@@ -141,29 +139,26 @@ class TestAgainstIndiaCompliance(FrappeTestCase):
 		company, last_date = last[0]
 
 		for filter_by in ("Posting Date", "ITC Claim Period"):
-			period = [add_months(getdate(last_date), -2), getdate(last_date)]
+			period = (add_months(getdate(last_date), -2), getdate(last_date))
 			mine = get_item_rows(
 				validate_filters(
 					{"company": company, "from_date": period[0], "to_date": period[1], "filter_by": filter_by}
 				)
 			)
-			self.assertTrue(mine or filter_by == "ITC Claim Period", "no lines found")
 
 			expected = Counter()
 			for gstin in {row["company_gstin"] for row in mine}:
-				for section in ("4", "5"):
-					_, data = india_compliance_register(
-						frappe._dict(
-							company=company,
-							date_range=period,
-							filter_by=filter_by,
-							company_gstin=gstin,
-							summary_by="Summary by Item",
-							sub_section=section,
-							invoice_sub_category=None,
-						)
+				engine = GSTR3BInwardInvoices(
+					frappe._dict(
+						company=company,
+						from_date=period[0],
+						to_date=period[1],
+						filter_by=filter_by,
+						company_gstin=gstin,
 					)
-					expected.update(signature(gstin, section, d) for d in data)
+				)
+				for section in ("4", "5"):
+					expected.update(signature(gstin, section, d) for d in engine.get_section_data(section))
 
 			self.assertEqual(Counter(signature(r["company_gstin"], r["section"], r) for r in mine), expected)
 

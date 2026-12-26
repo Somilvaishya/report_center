@@ -5,6 +5,12 @@
 // copied: that script is loaded only when Trial Balance itself is opened, so
 // frappe.query_reports["Trial Balance"] is not there to reuse. Keep them in step on an ERPNext upgrade.
 
+// ERPNext v16 moved frappe.db.get_link_options to erpnext.utils.get_link_options; v15 has only the old one.
+function get_link_options(doctype, txt, filters) {
+	const fn = erpnext.utils.get_link_options || frappe.db.get_link_options;
+	return fn(doctype, txt, filters);
+}
+
 frappe.query_reports["Trial Balance GSTIN"] = {
 	filters: [
 		{
@@ -53,7 +59,7 @@ frappe.query_reports["Trial Balance GSTIN"] = {
 			label: __("Cost Center"),
 			fieldtype: "MultiSelectList",
 			get_data: function (txt) {
-				return erpnext.utils.get_link_options("Cost Center", txt, {
+				return get_link_options("Cost Center", txt, {
 					company: frappe.query_report.get_filter_value("company"),
 				});
 			},
@@ -64,7 +70,7 @@ frappe.query_reports["Trial Balance GSTIN"] = {
 			label: __("Project"),
 			fieldtype: "MultiSelectList",
 			get_data: function (txt) {
-				return erpnext.utils.get_link_options("Project", txt, {
+				return get_link_options("Project", txt, {
 					company: frappe.query_report.get_filter_value("company"),
 				});
 			},
